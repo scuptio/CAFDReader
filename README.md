@@ -36,7 +36,7 @@ cargo make reader web         # dist-host/
 cargo make reader android --plan
 cargo make reader android
 cargo make reader ios         # builds the simulator on macOS
-cargo make dev
+cargo make dev               # web build + browser preview; add a desktop platform for the native app
 ```
 
 Supports linux/windows/macos/web/android/ios; actual desktop builds require the matching host system. The first mobile run initializes the generated projects. Desktop builds default to an unsigned verification package, Android to a debug APK, iOS to a simulator build for the host architecture. Installers land in src-tauri/target/release/bundle/; mobile artifacts land in src-tauri/gen/.

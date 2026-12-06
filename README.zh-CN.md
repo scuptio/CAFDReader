@@ -36,7 +36,7 @@ cargo make reader web         # dist-host/
 cargo make reader android --plan
 cargo make reader android
 cargo make reader ios         # macOS 上构建模拟器
-cargo make dev
+cargo make dev               # 默认 Web 构建 + 浏览器预览；加桌面平台则启动本地应用
 ```
 
 支持 linux/windows/macos/web/android/ios，桌面实际构建要求宿主系统匹配。移动端首次初始化生成工程。桌面默认未签名验证包、Android 调试 APK、iOS 本机架构模拟器。安装包在 src-tauri/target/release/bundle/，手机产物在 src-tauri/gen/。

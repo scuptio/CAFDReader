@@ -16,7 +16,8 @@ assert.throws(()=>buildPlan(parseOptions(['windows'],'linux'),on('linux')),/must
 assert.throws(()=>buildPlan(parseOptions(['ios'],'linux'),on('linux')),/macOS/);
 for(const platform of ['windows','macos','ios'])assert.ok(buildPlan(parseOptions([platform,'--plan'],'linux'),on('linux')).length);
 assert.deepEqual(buildPlan(parseOptions(['web'],'linux'),on('linux')),[{kind:'host',args:[]}]);
-assert.throws(()=>buildPlan(parseOptions(['web','--dev'],'linux'),on('linux')),/static HTTP/);
+assert.deepEqual(buildPlan(parseOptions(['web','--dev'],'linux'),on('linux')),[{kind:'host',args:[]},{kind:'serve',args:[]}]);
+assert.deepEqual(buildPlan(parseOptions(['--dev'],'linux'),on('linux')),[{kind:'host',args:[]},{kind:'serve',args:[]}]);
 assert.deepEqual(buildPlan(parseOptions(['linux','--','--config','path with space.json'],'linux'),on('linux'))[0].args,['build','--no-sign','--config','path with space.json','--','--locked']);
 assert.deepEqual(buildPlan(parseOptions(['--dev','linux'],'linux'),on('linux'))[0].args,['dev','--','--locked']);
 const android=buildPlan(parseOptions(['android'],'linux'),on('linux'));

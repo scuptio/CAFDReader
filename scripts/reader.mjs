@@ -3,7 +3,7 @@ import {existsSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {dirname,resolve,delimiter,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {spawnSync} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {paint,heading,status,commandLine,duration} from './terminal.mjs';
 import {loadAndroidEnvironment} from './android-env.mjs';
 
@@ -19,17 +19,20 @@ Examples: cargo make reader linux
 Defaults: unsigned desktop packages; Android aarch64 debug APK; iOS simulator for the host architecture.
 Android release APK: cargo make reader android --release (configure signing separately).
 Web output: dist-host; preview with python3 -m http.server 8611 --directory dist-host.
-Toolchain check: cargo make doctor [platform]; development mode: cargo make dev [platform].`;
+Toolchain check: cargo make doctor [platform].
+Development mode: cargo make dev serves dist-host at http://127.0.0.1:8612 and opens the browser;
+      pass a desktop platform (cargo make dev linux) to start the native app instead.`;
 
 export function parseOptions(argv,system=process.platform){
   const separator=argv.indexOf('--'),head=separator<0?[...argv]:argv.slice(0,separator),tail=separator<0?[]:argv.slice(separator+1);
   const take=flag=>{const found=head.includes(flag);for(let i=head.length-1;i>=0;i--)if(head[i]===flag)head.splice(i,1);return found;};
   const plan=take('--plan'),json=take('--json'),dev=take('--dev'),release=take('--release'),doctor=take('--doctor'),help=take('--help')||take('-h');
-  const platform=head[0]&&!head[0].startsWith('-')?head.shift():hostPlatform(system);
+  const explicit=head[0]!==undefined&&!head[0].startsWith('-');
+  const platform=explicit?head.shift():hostPlatform(system);
   if(!help&&!platforms.includes(platform))throw Error(`Unsupported platform: ${platform??system}. Available: ${platforms.join(', ')}`);
   if(release&&(platform!=='android'||dev||doctor))throw Error('--release is only supported for Android builds and cannot be combined with --dev / --doctor.');
   if(release&&[...head,...tail].includes('--debug'))throw Error('--release cannot be combined with --debug.');
-  return {platform,plan,json,dev,release,doctor,help,extra:[...head,...tail]};
+  return {platform,explicit,plan,json,dev,release,doctor,help,extra:[...head,...tail]};
 }
 
 export function buildPlan(options,{system=process.platform,arch=process.arch,generated=p=>existsSync(resolve(root,p))}={}){
@@ -37,9 +40,10 @@ export function buildPlan(options,{system=process.platform,arch=process.arch,gen
   if(!options.plan&&['linux','windows','macos'].includes(platform)&&platform!==current)throw Error(`${platform} desktop packages must be built on ${platform}; current host: ${current??system}.`);
   if(!options.plan&&platform==='ios'&&system!=='darwin')throw Error('iOS builds require macOS with Xcode.');
   if(platform==='web'){
-    if(dev||extra.length)throw Error('Build web with cargo make reader web; preview using a static HTTP server.');
-    return [{kind:'host',args:[]}];
+    if(extra.length)throw Error('Web preview accepts no extra arguments.');
+    return dev?[{kind:'host',args:[]},{kind:'serve',args:[]}]:[{kind:'host',args:[]}];
   }
+  if(dev&&!options.explicit)return [{kind:'host',args:[]},{kind:'serve',args:[]}];
   if(platform==='android'||platform==='ios'){
     const steps=[],mobile=platform==='android'?'android':'apple';
     if(!generated(`src-tauri/gen/${mobile}`))steps.push({kind:'tauri',args:[platform,'init','--ci',...(process.env.CI?['--skip-targets-install']:[])]});
@@ -121,11 +125,15 @@ export function doctor(platform){
 }
 
 const outputPath=platform=>({linux:'src-tauri/target/release/bundle/',windows:'src-tauri/target/release/bundle/',macos:'src-tauri/target/release/bundle/',web:'dist-host/',android:'src-tauri/gen/android/app/build/outputs/',ios:'src-tauri/gen/apple/build/'})[platform];
-const stepCommand=step=>step.kind==='host'?['node','scripts/build_host.mjs']:['tauri',...step.args];
+const stepCommand=step=>step.kind==='host'?['node','scripts/build_host.mjs']:step.kind==='serve'?['node','scripts/python.mjs','scripts/serve_offline.py']:['tauri',...step.args];
+function openBrowser(url){
+  const [command,args]=process.platform==='darwin'?['open',[url]]:process.platform==='win32'?['cmd',['/c','start','',url]]:['xdg-open',[url]];
+  try{spawn(command,args,{stdio:'ignore',detached:true}).unref();}catch{/* Headless or missing opener: the printed URL is the fallback. */}
+}
 function showPlan(options,plan){
   heading('Reader build plan',`Platform ${options.platform} · ${options.dev?'Development':'Build'} · Preview only`);
   plan.forEach((step,index)=>{
-    status(`${index+1}/${plan.length}`,step.kind==='host'?'Build static host':step.args[1]==='init'?'Initialize mobile project':options.dev?'Start development reader':'Build reader');
+    status(`${index+1}/${plan.length}`,step.kind==='host'?'Build static host':step.kind==='serve'?'Serve dist-host and open the browser':step.args[1]==='init'?'Initialize mobile project':options.dev?'Start development reader':'Build reader');
     console.log(paint('       '+commandLine(stepCommand(step)),'2'));
   });
   console.log();
@@ -145,11 +153,21 @@ export function main(argv=process.argv.slice(2)){
   }
   const plan=buildPlan(options);
   if(options.plan){if(options.json)console.log(JSON.stringify({platform:options.platform,mode:options.dev?'dev':'build',steps:plan},null,2));else showPlan(options,plan);return;}
-  heading('CAFD Reader',`Platform ${options.platform} · ${options.dev?'Development':'Build'}`);
+  const webPreview=options.dev&&(!options.explicit||options.platform==='web');
+  heading('CAFD Reader',webPreview?'Web preview · Development':`Platform ${options.platform} · ${options.dev?'Development':'Build'}`);
   const started=Date.now();
   for(const [index,step] of plan.entries()){
     if(options.platform==='android'&&step.kind==='tauri'&&step.args[0]==='android'&&['build','dev'].includes(step.args[1]))repairAndroidProject();
     status(`${index+1}/${plan.length}`,commandLine(stepCommand(step)));
+    if(step.kind==='serve'){
+      const url='http://127.0.0.1:8612';
+      console.log(paint(`       Serving dist-host at ${url} · press Ctrl+C to stop`,'2'));
+      openBrowser(url);
+      const result=spawnSync(process.execPath,[resolve(root,'scripts/python.mjs'),resolve(root,'scripts/serve_offline.py')],{cwd:root,stdio:'inherit',env:{...process.env,PYTHONUTF8:'1'}});
+      if(result.error){status('Failed',`Unable to start the static server: ${result.error.message}`,'error',process.stderr);return;}
+      console.log();status('Finished',`web preview · ${duration(Date.now()-started)}`,'ok');
+      return;
+    }
     const args=step.kind==='host'?[resolve(root,'scripts/build_host.mjs')]:[tauriCli(),...step.args];
     if(!execute(process.execPath,args)){status('Failed',`Step ${index+1}/${plan.length} · Exit code ${process.exitCode} · ${duration(Date.now()-started)}`,'error',process.stderr);return;}
     if(options.platform==='android'&&step.kind==='tauri'&&step.args[0]==='android'&&step.args[1]==='init')repairAndroidProject();

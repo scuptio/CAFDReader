@@ -38,7 +38,7 @@ category = "Build"
 alias = "reader"
 
 [tasks.dev]
-description = "Start the development reader: dev [platform]; use static HTTP for web"
+description = "Development preview: web build + browser by default; pass a desktop platform for the native app"
 category = "Development"
 command = "node"
 args = ["scripts/reader.mjs", "--dev", "${@}"]
