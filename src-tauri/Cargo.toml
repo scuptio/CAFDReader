@@ -13,7 +13,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "=2.7.3", features = [] }
 
 [dependencies]
-tauri = { version = "=2.12.4", features = [] }
+# custom-protocol 必须显式声明在依赖上：tauri dev 会对 cargo run 追加
+# --no-default-features 并过滤掉映射到 tauri/custom-protocol 的默认 feature，
+# 若仅通过 default feature 间接启用，dev 构建的 WebView 无法加载内嵌页面而白屏。
+tauri = { version = "=2.12.4", features = ["custom-protocol"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 serde = { version = "1", features = ["derive"] }
@@ -31,8 +34,12 @@ tauri-plugin-single-instance = "2"
 webkit2gtk = "=2.0.2"
 
 [features]
-default = ["custom-protocol"]
-custom-protocol = ["tauri/custom-protocol"]
+default = []
+
+[profile.dev]
+# WebKitGTK 在 NVIDIA + Wayland 下渲染窗口是时序敏感的：未优化的 debug 构建
+# 启动过慢会在真实桌面环境中稳定白屏（冒烟/最小环境下偶发正常），优化后正常。
+opt-level = 1
 
 [profile.release]
 strip = true
