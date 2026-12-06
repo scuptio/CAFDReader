@@ -77,7 +77,7 @@ pub fn run() {
             if let Ok(home)=app.path().home_dir(){let _=crate::ai::prepare(&home);}
             // 令牌只注入可信顶层；书内 iframe 即便看到原生 IPC 也不能调用命令。
             let init=format!("Object.defineProperty(window,'__CAF_NATIVE_SESSION__',{{value:{},writable:false}});",serde_json::to_string(&token)?);
-            let window=WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()));
+            let window=WebviewWindowBuilder::new(app,"main",WebviewUrl::App("shelf/index.html".into()));
             let window=if app.state::<Native>().smoke.is_some(){window.initialization_script_for_all_frames(include_str!("../smoke-probe.js"))}else{window};
             window
                 .title("CAFD 阅读器").inner_size(1200.,850.).min_inner_size(320.,480.)

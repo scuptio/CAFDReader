@@ -40,7 +40,7 @@ try{
   await page.route('**/books/catalog.json',route=>route.fulfill({json:catalog}));
   const fileMethods=[];
   await page.route('**/books/reader.cafd',route=>{fileMethods.push(route.request().method());return route.fulfill({contentType:'application/octet-stream',body:original});});
-  await page.goto(base+'/');await page.locator('#shelf article').nth(1).waitFor();
+  await page.goto(base+'/shelf/');await page.locator('#shelf article').nth(1).waitFor();
   await menu();await page.mouse.click(4,4);
   assert.equal(await page.locator('#readerMenu').evaluate(el=>el.open),false,'Clicking outside closes the menu');
   await about();
@@ -50,7 +50,7 @@ try{
   assert.equal(await page.locator('#uiLanguage').inputValue(),'en');await about(true);
   await page.goto(base+'/reader/');await page.getByRole('button',{name:'Open .cafd',exact:true}).waitFor();await about(true);
   await language('zh-CN');
-  await page.goto(base+'/');await page.locator('#shelf article').nth(1).waitFor();
+  await page.goto(base+'/shelf/');await page.locator('#shelf article').nth(1).waitFor();
   await page.getByRole('button',{name:'从书架移除《协议夹具》',exact:true}).click();
   await page.waitForFunction(()=>document.querySelectorAll('#shelf article').length===1);
   assert.ok((await page.locator('#shelfStatus').textContent()).includes('文件仍保留'));

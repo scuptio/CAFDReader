@@ -9,7 +9,7 @@ export function createBrowserPlatform(){return {
   async listBooks(){
     const response=await fetch('books/catalog.json');if(!response.ok)throw new Error(t('无法读取书架目录'));
     const hidden=new Set(hiddenBooks());
-    return (await response.json()).filter(b=>typeof b.file==='string'&&!/[\/\\]/.test(b.file)&&/\.(cafd|caf)$/i.test(b.file)&&!hidden.has(b.file)).map(b=>({...b,href:'reader/?'+new URLSearchParams({book:'books/'+b.file}),coverURL:b.cover&&typeof b.cover.file==='string'&&/^[^/\\]+\.jpg$/.test(b.cover.file)?'books/'+encodeURIComponent(b.cover.file):null}));
+    return (await response.json()).filter(b=>typeof b.file==='string'&&!/[\/\\]/.test(b.file)&&/\.(cafd|caf)$/i.test(b.file)&&!hidden.has(b.file)).map(b=>({...b,href:'../reader/?'+new URLSearchParams({book:'../shelf/books/'+b.file}),coverURL:b.cover&&typeof b.cover.file==='string'&&/^[^/\\]+\.jpg$/.test(b.cover.file)?'books/'+encodeURIComponent(b.cover.file):null}));
   },
   async removeBook(book){localStorage.setItem(HIDDEN_BOOKS,JSON.stringify([...new Set([...hiddenBooks(),book.file])]));},
   source(){throw new Error(t('本地书籍标识无效'));},
